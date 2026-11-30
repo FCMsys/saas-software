@@ -2872,6 +2872,7 @@
                 const existingSurvey = surveyDays.some(item => item.id === s.id);
                 const canStartDay = !s.cancelledAt && !past && !s.finishedAt && !s.surveyStarted && !existingSurvey;
                 const admin = isAdmin ? `<div class="flex flex-wrap items-center gap-1.5">
+                    ${s.cancelledAt && !past ? `<button data-act="reactivate" data-st="${sid}" class="${btnCls}"><i class="fa-solid fa-rotate-left mr-1.5 text-emerald-600"></i>Spieltag reaktivieren</button>` : ''}
                     ${canStartDay ? `<button data-act="invite" data-st="${sid}" ${me.mailEnabled ? '' : 'disabled'} title="${me.mailEnabled ? 'Mail nur an Spieler ohne Zu- oder Absage mit bekannter Mail-Adresse' : 'Mail-Versand ist nicht eingerichtet'}" class="${btnCls} disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-envelope mr-1.5 text-blue-500"></i>${s.einladungAt ? 'Offene Antworten erinnern' : 'Einladung per Mail'}</button>
                     ${!isBilled(s) ? `<button data-act="cancel" data-st="${sid}" ${me.mailEnabled ? '' : 'disabled'} class="${btnCls} disabled:opacity-40">Spieltag absagen</button>` : ''}
                     <button data-act="match" data-st="${sid}" class="${btnCls}" title="Mit den Zusagen dieses Spieltags Teams bilden"><i class="fa-solid fa-futbol mr-1.5 text-blue-500"></i>Spiel starten</button>` : ''}
@@ -2940,6 +2941,15 @@
                         const result = await api('POST', '/api/spieltage/' + st + '/absagen', {});
                         const m = result.mail;
                         showToast('Spieltag abgesagt', m ? m.sent + ' Mails gesendet, ' + m.skipped + ' ohne gültige Mail-Adresse, ' + m.failed.length + ' fehlgeschlagen. Bitte nicht erreichte Spieler persönlich informieren.' : 'Bereits abgesagt.', m && (m.failed.length || m.skipped) ? 'error' : 'success');
+                    } finally { b.disabled = false; }
+                }
+                else if (act === 'reactivate') {
+                    if (!confirm('Spieltag reaktivieren? Die bisherigen Zu- und Absagen bleiben erhalten. Spieler mit Zusage werden per E-Mail informiert.')) return;
+                    b.disabled = true;
+                    try {
+                        const result = await api('POST', '/api/spieltage/' + st + '/reaktivieren', {});
+                        const m = result.mail;
+                        showToast('Spieltag reaktiviert', m ? m.sent + ' Mails gesendet, ' + m.skipped + ' ohne gültige Mail-Adresse, ' + m.failed.length + ' fehlgeschlagen. Bitte nicht erreichte Spieler persönlich informieren.' : 'Der Spieltag war bereits aktiv.', m && (m.failed.length || m.skipped) ? 'error' : 'success');
                     } finally { b.disabled = false; }
                 }
                 else if (act === 'tn') await api('POST', `/api/spieltage/${st}/teilnahme`, { spielerId: sp, status: s || null });
