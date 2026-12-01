@@ -1,5 +1,6 @@
 # Geheimnisse und lokale Daten gehören nie ins Repository
 .env
+.data-backups/
 .env.*
 !.env.example
 daten/

@@ -651,6 +651,18 @@ function surveyComparisons(saved) {
     );
 }
 
+function restrictSurveyRatingsToParticipants(calculated, previous, priors, participantIds) {
+    const participants = new Set(participantIds || []);
+    return Object.fromEntries(ATTRIBUTES.map(attribute => [attribute,
+        Object.fromEntries(Object.entries(calculated[attribute] || {}).map(([playerId, value]) => [
+            playerId,
+            participants.has(playerId)
+                ? value
+                : (previous[attribute]?.[playerId] ?? priors[playerId]?.[attribute] ?? value)
+        ]))
+    ]));
+}
+
 function aggregateSurveyComparisons(saved, kind) {
     const totals = {};
     for (const day of Object.values(saved.days)) {
@@ -807,7 +819,10 @@ async function recalculateSurveyRatings(saved, dayId, respondentId) {
     snapshotSurveyPriors(saved, players);
     const eloBefore = effectiveSurveyElos(saved.ratings.current, saved.ratings.priors);
     const previous = saved.ratings.current;
-    const current = updateAttributeRatings(saved.ratings.priors, surveyComparisons(saved));
+    const calculated = updateAttributeRatings(saved.ratings.priors, surveyComparisons(saved));
+    const current = restrictSurveyRatingsToParticipants(
+        calculated, previous, saved.ratings.priors, saved.days[dayId].participants
+    );
     const at = new Date().toISOString();
     for (const attribute of ATTRIBUTES) {
         for (const [playerId, after] of Object.entries(current[attribute] || {})) {

@@ -18,6 +18,7 @@ function fixture() {
     vm.runInContext(
         extract('function csvRows(', 'function playerNames(') +
         extract('function playersCsvWithSurveyRatings(', '\nfunction surveyComparisons') +
+        extract('function restrictSurveyRatingsToParticipants(', '\nfunction aggregateSurveyComparisons') +
         extract('function replaySurveyEloDeltas(', '\nasync function closeDueSurveys') +
         extract('async function finalizeSurveyDays(', '\nfunction scheduleNextSurveyClose'), context
     );
@@ -33,6 +34,19 @@ function row(context, text) {
     return Object.fromEntries(header.map((key, i) => [key, values[i]]));
 }
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
+
+test('survey rating updates keep nonparticipants unchanged', () => {
+    const { context: c } = fixture();
+    const previous = Object.fromEntries(keys.map(attribute => [attribute, { playing: 50, absent: 60 }]));
+    const calculated = Object.fromEntries(keys.map(attribute => [attribute, { playing: 53, absent: 57, newAbsent: 42 }]));
+    const fallbackPriors = { newAbsent: Object.fromEntries(keys.map(attribute => [attribute, 48])) };
+    const restricted = c.restrictSurveyRatingsToParticipants(calculated, previous, fallbackPriors, ['playing']);
+    for (const attribute of keys) {
+        assert.equal(restricted[attribute].playing, 53);
+        assert.equal(restricted[attribute].absent, 60);
+        assert.equal(restricted[attribute].newAbsent, 48);
+    }
+});
 
 test('loading without survey changes preserves Elo independently of attribute average', () => {
     const { context: c } = fixture();
